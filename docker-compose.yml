@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.4.5
+    container_name: contact-api-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: contact_restful_api
+      MYSQL_USER: agung
+      MYSQL_PASSWORD: 12345
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./skema_data.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - contact-api-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 10s
+      retries: 10
+      interval: 10s
+      start_period: 30s
+
+  # Go Application
+  go-contact-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: go-contact-rest-api
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - contact-api-network
+    environment:
+      # Environment variables to override config
+      - APP_ENV=docker
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=contact_restful_api
+      - DB_USERNAME=agung
+      - DB_PASSWORD=12345
+      - WEB_PORT=8080
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+
+networks:
+  contact-api-network:
+    driver: bridge

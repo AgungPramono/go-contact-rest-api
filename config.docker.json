@@ -1,0 +1,30 @@
+{
+  "app": {
+    "name": "go-contact-rest-api",
+    "version": "1.0.0" 
+  },
+  "database": {
+    "host": "mysql",
+    "port": 3306,
+    "name": "contact_restful_api",
+    "username": "agung",
+    "password": "12345",
+    "pool": {
+      "idle": 10,
+      "max": 100,
+      "lifetime": "300"
+    }
+  },
+  "web": {
+    "port": 8080,
+    "read_timeout": "15s",
+    "write_timeout": "15s",
+    "idle_timeout": "60s"
+  },
+  "log": {
+    "level": 6,
+    "format": "text",
+    "timestamp_format": "2006-01-02 15:04:05",
+    "report_caller": true
+  }
+}
