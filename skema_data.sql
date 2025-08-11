@@ -3,10 +3,10 @@ CREATE TABLE users
     username         VARCHAR(100) NOT NULL,
     password         VARCHAR(100) NOT NULL,
     name             VARCHAR(100) NOT NULL,
-    token            VARCHAR(100),
+    jwtToken            VARCHAR(100),
     token_expired_at BIGINT,
     PRIMARY KEY (username),
-    UNIQUE (token)
+    UNIQUE (jwtToken)
 ) ENGINE = InnoDB;
 
 CREATE TABLE contact

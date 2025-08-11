@@ -45,7 +45,7 @@ Response Body (success):
 ```json
 {
   "data": {
-    "token": "TOKEN",
+    "jwtToken": "TOKEN",
     "expiredAt": 7543571 //milisecond
   }
 }
