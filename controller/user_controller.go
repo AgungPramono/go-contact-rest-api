@@ -5,6 +5,7 @@ import (
 	"go-contact-rest-api/service"
 	"go-contact-rest-api/web"
 	"go-contact-rest-api/web/request"
+	response2 "go-contact-rest-api/web/response"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/sirupsen/logrus"
@@ -82,7 +83,9 @@ func (usrController *UserController) Update(ctx *fiber.Ctx) error {
 func (usrController *UserController) Get(ctx *fiber.Ctx) error {
 	currentUser := middleware.GetUser(ctx)
 	response := web.ApiResponse{
-		Data:   currentUser,
+		Data: response2.UserResponse{
+			Name: currentUser.Username,
+		},
 		Status: true,
 	}
 

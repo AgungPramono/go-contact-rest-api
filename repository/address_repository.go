@@ -18,10 +18,6 @@ func NewAddressRepository(log *logrus.Logger) *AddressRepository {
 	}
 }
 
-//func (r *AddressRepository) Delete(id string, db *gorm.DB) error {
-//	return db.Delete(&entity.Address{}, "id = ?", id).Error
-//}
-
 func (r *AddressRepository) FindAllByContactId(contactId string, db *gorm.DB) ([]*entity.Address, error) {
 	var addresses []*entity.Address
 	err := db.Where("contact_id = ?", contactId).Find(&addresses).Error

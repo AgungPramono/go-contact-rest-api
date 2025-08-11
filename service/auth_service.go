@@ -51,7 +51,6 @@ func (service AuthService) Login(loginUser *request.LoginRequest) (*web.TokenRes
 	if err != nil {
 		return nil, fiber.NewError(fiber.StatusUnauthorized, "Username or password is wrong")
 	}
-	//tokenUUID := uuid.New().String()
 
 	token, expired, err := service.TokenUtil.CreateToken(&response.Auth{
 		Username: user.Username,
@@ -60,18 +59,6 @@ func (service AuthService) Login(loginUser *request.LoginRequest) (*web.TokenRes
 		service.Log.WithError(err).Errorf("Failed to create token: %v", err)
 		return nil, err
 	}
-
-	//next30day := time.Now().Add(30 * 24 * time.Hour).Unix()
-	//user.TokenExpiredAt = next30day
-
-	//err = service.repository.Update(service.DB, user)
-	//if err != nil {
-	//	service.Log.WithError(err).Errorf(
-	//		"Failed to update user: %v",
-	//		err,
-	//	)
-	//	return nil, err
-	//}
 
 	return &web.TokenResponse{
 		Token:     token,

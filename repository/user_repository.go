@@ -18,10 +18,6 @@ func NewUserRepository(log *logrus.Logger) *UserRepository {
 	}
 }
 
-func (repository *UserRepository) Delete(id string, db *gorm.DB) error {
-	return db.Delete(&entity.User{}, "id = ?", id).Error
-}
-
 func (repository *UserRepository) ExistById(userName string, db *gorm.DB) (*entity.User, error) {
 	var user entity.User
 	err := db.First(&user, "username = ?", userName).Error
