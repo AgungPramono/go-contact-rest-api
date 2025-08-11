@@ -13,6 +13,7 @@ type RouterConfig struct {
 	AuthController    *controller.AuthController
 	ContactController *controller.ContactController
 	AddressController *controller.AddressController
+	HelloController   *controller.HelloController
 	AuthMiddleware    fiber.Handler
 }
 
@@ -40,6 +41,7 @@ func (h *RouterConfig) setupAuthRoute() {
 	api := h.App.Group("/api", h.AuthMiddleware)
 	api.Patch("/users/current", h.UserController.Update)
 	api.Get("/users/current", h.UserController.Get)
+	api.Get("/hello", h.HelloController.SayHello)
 
 	api.Delete("/auth/logout", h.AuthController.Logout)
 

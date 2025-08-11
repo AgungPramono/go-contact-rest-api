@@ -26,32 +26,4 @@ func main() {
 	if err != nil {
 		log.Fatal("failed start server %v", err)
 	}
-	//
-	//app := fiber.New()
-	//db, _ := config.ConnectDB()
-	//
-	//userRepository := repository.NewUserRepository()
-	//contactRepository := repository.NewContactRepositoryImpl()
-	//addressRepository := repository.NewAddressRepositoryImpl()
-	//
-	//userService := service.NewUserService(userRepository, db, validate)
-	//authService := service.NewAuthService(userRepository, db, validate)
-	//addressService := service.NewAddressService(addressRepository, contactRepository, db, validate)
-	//contactService := service.NewContactService(contactRepository, db, validate)
-	//
-	//userController := controller.NewUserController(userService)
-	//authController := controller.NewAuthController(authService)
-	//contactController := controller.NewContactController(contactService)
-	//addressController := controller.NewAddressController(addressService)
-	//
-	//handler := helper.Handler{
-	//	UserController:    *userController,
-	//	AuthController:    *authController,
-	//	ContactController: *contactController,
-	//	AddressController: *addressController,
-	//}
-	//
-	//helper.SetupRouter(app, &handler, userService)
-	//
-	//app.Listen(":8080")
 }

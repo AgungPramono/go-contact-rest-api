@@ -39,6 +39,7 @@ func Bootstrap(config *BootstrapConfig) {
 	authController := controller.NewAuthController(config.Log, authService)
 	contactController := controller.NewContactController(config.Log, contactService)
 	addressController := controller.NewAddressController(config.Log, addressService)
+	helloController := controller.NewHelloController(config.Log)
 
 	//setup middleware
 	authMiddleware := middleware.NewAuth(userService)
@@ -51,6 +52,7 @@ func Bootstrap(config *BootstrapConfig) {
 		ContactController: contactController,
 		AddressController: addressController,
 		AuthMiddleware:    authMiddleware,
+		HelloController:   helloController,
 	}
 
 	routeConfig.Setup()

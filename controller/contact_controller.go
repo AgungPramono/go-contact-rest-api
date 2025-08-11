@@ -25,13 +25,13 @@ func NewContactController(logger *logrus.Logger, contactService *service.Contact
 }
 
 func (controller *ContactController) Create(c *fiber.Ctx) error {
+	auth := middleware.GetUser(c)
 	create := &request.CreateContactRequest{}
 	if err := c.BodyParser(&create); err != nil {
 		controller.Log.WithError(err).Warn("Error parsing request body")
 		return GetResponse(c, err)
 	}
 
-	auth := middleware.GetUser(c)
 	user := &entity.User{
 		Username: auth.Username,
 	}

@@ -11,7 +11,7 @@ import (
 
 func NewAuth(userService *service.UserService) fiber.Handler {
 	return func(ctx *fiber.Ctx) error {
-		userRequest := request.VerifyUserRequest{Token: ctx.Get("X-API-TOKEN", "NOT_FOUND")}
+		userRequest := request.VerifyUserRequest{Token: ctx.Get("Authorization", "NOT_FOUND")}
 		userService.Log.Debugf("Authorization: %v", userRequest.Token)
 
 		//token := ctx.Get("X-API-TOKEN")
