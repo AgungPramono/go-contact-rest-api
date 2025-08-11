@@ -8,9 +8,9 @@ Request Body:
 
 ```json
 {
-  "username": "user",
+  "username": "auth",
   "password": "userpswd",
-  "name": "user contact"
+  "name": "auth contact"
 }
 ```
 Response Body (success):
@@ -36,7 +36,7 @@ Request Body:
 
 ```json
 {
-  "username": "user",
+  "username": "auth",
   "password": "userpswd"
 }
 ```

@@ -9,6 +9,7 @@ import (
 )
 
 type ContactRepository struct {
+	Repository[entity.Contact]
 	Log *logrus.Logger
 }
 
@@ -20,10 +21,6 @@ func NewContactRepository(log *logrus.Logger) *ContactRepository {
 	}
 }
 
-func (r *ContactRepository) Save(contact *entity.Contact, db *gorm.DB) error {
-	return db.Create(contact).Error
-}
-
 func (r *ContactRepository) FindFirstByUserId(user entity.User, id string, db *gorm.DB) (*entity.Contact, error) {
 	var contact entity.Contact
 	err := db.Where("id = ? and username = ?", id, user.Username).First(&contact).Error
@@ -33,12 +30,8 @@ func (r *ContactRepository) FindFirstByUserId(user entity.User, id string, db *g
 	return &contact, nil
 }
 
-func (r *ContactRepository) Update(contact *entity.Contact, db *gorm.DB) error {
-	return db.Save(contact).Error
-}
-
-func (r *ContactRepository) Delete(id string, db *gorm.DB) error {
-	return db.Delete(&entity.Contact{}, "id = ?", id).Error
+func (r *ContactRepository) FindByIdAndUserName(db *gorm.DB, contact *entity.Contact, id string, username string) error {
+	return db.Where("id = ? and username = ?", id, username).Take(contact).Error
 }
 
 func (r *ContactRepository) SearchContacts(user *entity.User, search request.SearchContactRequest, db *gorm.DB) ([]entity.Contact, int64, error) {

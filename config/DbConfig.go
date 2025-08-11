@@ -35,7 +35,7 @@ func ConnectDB() (*gorm.DB, error) {
 	sqlDB.SetConnMaxIdleTime(10 * time.Minute) // Waktu koneksi idle sebelum dibuang
 	sqlDB.SetConnMaxLifetime(1 * time.Hour)    // Waktu maksimal hidupnya koneksi
 	//
-	//db.AutoMigrate(&model.User{}, &model.Contact{}, &model.Address{})
+	//db.AutoMigrate(&entity.User{}, &entity.Contact{}, &entity.Address{})
 
 	return db, nil
 }

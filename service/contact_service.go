@@ -1,7 +1,7 @@
 package service
 
 import (
-	"go-contact-rest-api/app"
+	"context"
 	"go-contact-rest-api/entity"
 	"go-contact-rest-api/repository"
 	"go-contact-rest-api/web"
@@ -33,14 +33,16 @@ func NewContactService(db *gorm.DB, validate *validator.Validate, log *logrus.Lo
 	}
 }
 
-func (contactService ContactService) Create(user *entity.User, request *request.CreateContactRequest) (response.ContactResponse, error) {
-	err := contactService.Validate.Struct(request)
-	if err != nil {
-		ParseErr := app.ParseValidationErrors(err)
-		return response.ContactResponse{}, fiber.NewError(fiber.StatusBadRequest, ParseErr)
+func (contactService ContactService) Create(ctx context.Context, user *entity.User, request *request.CreateContactRequest) (*response.ContactResponse, error) {
+	tx := contactService.DB.WithContext(ctx).Begin()
+	defer tx.Rollback()
+
+	if err := contactService.Validate.Struct(request); err != nil {
+		contactService.Log.Warnf("Invalid request body: %+v", err)
+		return nil, fiber.ErrBadRequest
 	}
 
-	contact := entity.Contact{
+	contact := &entity.Contact{
 		ID:        uuid.New().String(),
 		FirstName: request.FirstName,
 		LastName:  request.LastName,
@@ -49,63 +51,94 @@ func (contactService ContactService) Create(user *entity.User, request *request.
 		Username:  user.Username,
 	}
 
-	err = contactService.repository.Save(&contact, contactService.DB)
-	if err != nil {
-		return response.ContactResponse{}, fiber.NewError(fiber.StatusInternalServerError, "Failed to create contact")
+	if err := contactService.repository.Create(tx, contact); err != nil {
+		contactService.Log.Warnf("Failed to create contact: %v", err)
+		return nil, fiber.ErrInternalServerError
 	}
 
-	return toContactResponse(contact)
-}
-
-func toContactResponse(contact entity.Contact) (response.ContactResponse, error) {
-	return response.ContactResponse{
-		Id:        contact.ID,
-		FirstName: contact.FirstName,
-		LastName:  contact.LastName,
-		Phone:     contact.Phone,
-		Email:     contact.Email,
-	}, nil
-}
-
-func (contactService ContactService) Get(user *entity.User, id string) (response.ContactResponse, error) {
-
-	contact, err := contactService.repository.FindFirstByUserId(*user, id, contactService.DB)
-	if err != nil {
-		return response.ContactResponse{}, fiber.NewError(fiber.StatusNotFound, "Contact not found")
-	}
-	return toContactResponse(*contact)
-}
-
-func (contactService ContactService) Update(user *entity.User, request *request.UpdateContactRequest) (response.ContactResponse, error) {
-	err := contactService.Validate.Struct(request)
-	if err != nil {
-		ParseErr := app.ParseValidationErrors(err)
-		return response.ContactResponse{}, fiber.NewError(fiber.StatusBadRequest, ParseErr)
+	if err := tx.Commit().Error; err != nil {
+		contactService.Log.Warnf("error creating contact: %v", err)
+		return nil, fiber.ErrInternalServerError
 	}
 
-	contact, err := contactService.repository.FindFirstByUserId(*user, request.Id, contactService.DB)
+	return response.ToContactResponse(contact)
+}
+
+func (contactService ContactService) Get(ctx context.Context, request *request.GetContactRequest) (*response.ContactResponse, error) {
+	tx := contactService.DB.WithContext(ctx).Begin()
+	defer tx.Rollback()
+
+	if err := contactService.Validate.Struct(request); err != nil {
+		contactService.Log.WithError(err).Errorf("Invalid request body: %+v", err)
+		return nil, fiber.ErrBadRequest
+	}
+
+	contact := new(entity.Contact)
+	if err := contactService.repository.FindByIdAndUserName(tx, contact, request.Id, request.Username); err != nil {
+		contactService.Log.WithError(err).Errorf("Failed to find contact by id: %v", err)
+		return nil, fiber.ErrNotFound
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		contactService.Log.WithError(err).Errorf("Error getting contact: %v", err)
+		return nil, fiber.ErrInternalServerError
+	}
+
+	return response.ToContactResponse(contact)
+}
+
+func (contactService ContactService) Update(ctx context.Context, user *entity.User, request *request.UpdateContactRequest) (*response.ContactResponse, error) {
+	tx := contactService.DB.WithContext(ctx).Begin()
+	defer tx.Rollback()
+
+	if err := contactService.Validate.Struct(request); err != nil {
+		contactService.Log.Warnf("Invalid request body: %+v", err)
+		return nil, fiber.ErrBadRequest
+	}
+
+	contact, err := contactService.repository.FindFirstByUserId(*user, request.Id, tx)
 	if err != nil {
-		return response.ContactResponse{}, fiber.NewError(fiber.StatusNotFound, "Contact not found")
+		return nil, fiber.NewError(fiber.StatusNotFound, "Contact not found")
 	}
 
 	contact.FirstName = request.FirstName
 	contact.LastName = request.LastName
 	contact.Phone = request.Phone
 	contact.Email = request.Email
-	err = contactService.repository.Update(contact, contactService.DB)
+	err = contactService.repository.Update(tx, contact)
 	if err != nil {
-		return response.ContactResponse{}, fiber.NewError(fiber.StatusInternalServerError, "Failed to update contact")
+		return nil, fiber.NewError(fiber.StatusInternalServerError, "Failed to update contact")
 	}
 
-	return toContactResponse(*contact)
+	return response.ToContactResponse(contact)
 }
 
-func (contactService ContactService) Delete(user *entity.User, id string) error {
-	_, err := contactService.repository.FindFirstByUserId(*user, id, contactService.DB)
-	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, "Contact not found")
+func (contactService ContactService) Delete(ctx context.Context, user *entity.User, request *request.DeleteContactRequest) error {
+	tx := contactService.DB.WithContext(ctx).Begin()
+	defer tx.Rollback()
+
+	if err := contactService.Validate.Struct(request); err != nil {
+		contactService.Log.WithError(err).Errorf("error validating request body: %+v", err)
+		return fiber.ErrBadRequest
 	}
-	return contactService.repository.Delete(id, contactService.DB)
+
+	contact := new(entity.Contact)
+	if err := contactService.repository.FindByIdAndUserName(tx, contact, request.Id, user.Username); err != nil {
+		contactService.Log.WithError(err).Errorf("Failed to find contact by id: %v", err)
+		return fiber.ErrNotFound
+	}
+
+	if err := contactService.repository.Delete(tx, contact); err != nil {
+		contactService.Log.WithError(err).Errorf("Failed to delete contact: %v", err)
+		return fiber.ErrInternalServerError
+	}
+
+	if err := contactService.DB.Commit().Error; err != nil {
+		contactService.Log.WithError(err).Errorf("Failed to commit transaction: %v", err)
+		return fiber.ErrInternalServerError
+	}
+
+	return nil
 }
 
 func (contactService ContactService) SearchContacts(user *entity.User, search request.SearchContactRequest) ([]response.ContactResponse, web.PagingResponse, error) {

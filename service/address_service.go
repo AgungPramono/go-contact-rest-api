@@ -1,8 +1,8 @@
 package service
 
 import (
+	"context"
 	"errors"
-	"go-contact-rest-api/app"
 	"go-contact-rest-api/entity"
 	"go-contact-rest-api/repository"
 	"go-contact-rest-api/web/request"
@@ -34,79 +34,60 @@ func NewAddressService(DB *gorm.DB, validate *validator.Validate, log *logrus.Lo
 	}
 }
 
-func (service AddressService) Create(user *entity.User, request request.CreateAddressRequest) (*response.AddressResponse, error) {
-	err := service.Validate.Struct(request)
-	if err != nil {
-		parseErr := app.ParseValidationErrors(err)
-		return nil, fiber.NewError(fiber.StatusBadRequest, parseErr)
+func (service AddressService) Create(ctx context.Context, user *entity.User, request *request.CreateAddressRequest) (*response.AddressResponse, error) {
+	tx := service.DB.WithContext(ctx).Begin()
+	defer tx.Rollback()
+
+	if err := service.Validate.Struct(request); err != nil {
+		service.Log.Warnf("Invalid request body: %+v", err)
+		return nil, fiber.ErrBadRequest
 	}
 
-	var addressResponse *response.AddressResponse
-
-	// Wrap code with GORM transaction
-	err = service.DB.Transaction(func(tx *gorm.DB) error {
-		// Find the contact
-		contact, err := service.contactRepository.FindFirstByUserId(*user, request.ContactID, tx)
-		if err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return fiber.NewError(fiber.StatusNotFound, "Contact not found")
-			}
-			return err
-		}
-
-		// Create the address
-		address := entity.Address{
-			ID:         uuid.New().String(),
-			ContactID:  contact.ID,
-			Street:     request.Street,
-			City:       request.City,
-			Province:   request.Province,
-			Country:    request.Country,
-			PostalCode: request.PostalCode,
-		}
-
-		// Save the address
-		err = service.addressRepository.Save(&address, tx)
-		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, "Failed to create address")
-		}
-
-		// Convert saved address to response
-		addressResponse = toAddressResponse(&address)
-
-		return nil
-	})
-
-	if err != nil {
-		return nil, err
+	contact := new(entity.Contact)
+	if err := service.contactRepository.FindByIdAndUserName(tx, contact, request.ContactID, user.Username); err != nil {
+		service.Log.Warnf("Failed to find contact by id: %v", err)
+		return nil, fiber.ErrNotFound
 	}
 
-	return addressResponse, nil
+	// Create the address
+	address := &entity.Address{
+		ID:         uuid.New().String(),
+		ContactID:  contact.ID,
+		Street:     request.Street,
+		City:       request.City,
+		Province:   request.Province,
+		Country:    request.Country,
+		PostalCode: request.PostalCode,
+	}
+
+	// Save the address
+	if err := service.addressRepository.Create(tx, address); err != nil {
+		service.Log.WithError(err).Errorf("Failed to create address: %v", err)
+		return nil, fiber.ErrInternalServerError
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		service.Log.WithError(err).Errorf("Failed to commit transaction: %v", err)
+		return nil, fiber.ErrInternalServerError
+	}
+
+	return response.ToAddressResponse(address), nil
 }
 
-func toAddressResponse(address *entity.Address) *response.AddressResponse {
-	return &response.AddressResponse{
-		Id:         address.ID,
-		Street:     address.Street,
-		City:       address.City,
-		Province:   address.Province,
-		Country:    address.Country,
-		PostalCode: address.PostalCode,
-	}
-}
+func (service AddressService) Update(ctx context.Context, user *entity.User, request *request.UpdateAddressRequest) (*response.AddressResponse, error) {
 
-func (service AddressService) Update(user *entity.User, request request.UpdateAddressRequest) (*response.AddressResponse, error) {
-	ValidateErr := service.Validate.Struct(request)
-	if ValidateErr != nil {
-		parseErr := app.ParseValidationErrors(ValidateErr)
-		return nil, fiber.NewError(fiber.StatusBadRequest, parseErr)
+	tx := service.DB.WithContext(ctx).Begin()
+	defer tx.Rollback()
+
+	if err := service.Validate.Struct(request); err != nil {
+		service.Log.WithError(err).Errorf("Invalid request body: %+v", err)
+		return nil, fiber.ErrBadRequest
 	}
 
-	contact, err := service.contactRepository.FindFirstByUserId(*user, request.ContactID, service.DB)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fiber.NewError(fiber.StatusNotFound, "Contact not found")
-		}
+	contact := new(entity.Contact)
+	if err := service.contactRepository.FindByIdAndUserName(tx, contact, request.ContactID, user.Username); err != nil {
+		service.Log.WithError(err).Errorf("Failed to find contact by id: %v", err)
+		return nil, fiber.ErrNotFound
 	}
 
 	address, err := service.addressRepository.FindFirstByContactAndId(contact.ID, request.AddressID, service.DB)
@@ -122,33 +103,40 @@ func (service AddressService) Update(user *entity.User, request request.UpdateAd
 	address.Country = request.Country
 	address.PostalCode = request.PostalCode
 
-	err = service.addressRepository.Update(address, service.DB)
-	if err != nil {
-		return nil, fiber.NewError(fiber.StatusInternalServerError, "Failed to update address")
+	if err = service.addressRepository.Update(tx, address); err != nil {
+		service.Log.WithError(err).Errorf("Failed to update address: %v", err)
+		return nil, fiber.ErrInternalServerError
 	}
 
-	return toAddressResponse(address), nil
+	if err = tx.Commit().Error; err != nil {
+		service.Log.WithError(err).Errorf("Failed to commit transaction: %v", err)
+		return nil, fiber.ErrInternalServerError
+	}
+
+	return response.ToAddressResponse(address), nil
 }
 
-func (service AddressService) Delete(user *entity.User, contactId string, addressId string) error {
+func (service AddressService) Delete(ctx context.Context, user *entity.User, contactId string, addressId string) error {
+	tx := service.DB.WithContext(ctx).Begin()
+	defer tx.Rollback()
 
-	contact, err := service.contactRepository.FindFirstByUserId(*user, contactId, service.DB)
+	contact, err := service.contactRepository.FindFirstByUserId(*user, contactId, tx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return fiber.NewError(fiber.StatusNotFound, "Contact not found")
 		}
 	}
 
-	address, err := service.addressRepository.FindFirstByContactAndId(contact.ID, addressId, service.DB)
+	address, err := service.addressRepository.FindFirstByContactAndId(contact.ID, addressId, tx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return fiber.NewError(fiber.StatusNotFound, "Address not found")
 		}
 	}
 
-	err = service.addressRepository.Delete(address.ID, service.DB)
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "Failed to delete address")
+	if err = service.addressRepository.Delete(tx, address); err != nil {
+		service.Log.WithError(err).Errorf("Failed to delete address: %v", err)
+		return fiber.ErrInternalServerError
 	}
 	return nil
 }
@@ -168,7 +156,7 @@ func (service AddressService) Get(user *entity.User, contactId string, addressId
 		}
 	}
 
-	return toAddressResponse(address), nil
+	return response.ToAddressResponse(address), nil
 }
 
 func (service AddressService) FindAll(user *entity.User, contactId string) (*[]response.AddressResponse, error) {
@@ -186,7 +174,7 @@ func (service AddressService) FindAll(user *entity.User, contactId string) (*[]r
 
 	var addressResponses []response.AddressResponse
 	for _, address := range addresses {
-		data := toAddressResponse(address)
+		data := response.ToAddressResponse(address)
 		addressResponses = append(addressResponses, *data)
 	}
 	return &addressResponses, nil

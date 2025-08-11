@@ -8,6 +8,7 @@ import (
 )
 
 type AddressRepository struct {
+	Repository[entity.Address]
 	Log *logrus.Logger
 }
 
@@ -17,17 +18,9 @@ func NewAddressRepository(log *logrus.Logger) *AddressRepository {
 	}
 }
 
-func (r *AddressRepository) Save(address *entity.Address, db *gorm.DB) error {
-	return db.Create(address).Error
-}
-
-func (r *AddressRepository) Update(address *entity.Address, db *gorm.DB) error {
-	return db.Save(address).Error
-}
-
-func (r *AddressRepository) Delete(id string, db *gorm.DB) error {
-	return db.Delete(&entity.Address{}, "id = ?", id).Error
-}
+//func (r *AddressRepository) Delete(id string, db *gorm.DB) error {
+//	return db.Delete(&entity.Address{}, "id = ?", id).Error
+//}
 
 func (r *AddressRepository) FindAllByContactId(contactId string, db *gorm.DB) ([]*entity.Address, error) {
 	var addresses []*entity.Address

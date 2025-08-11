@@ -1,19 +1,25 @@
 package controller
 
 import (
+	"go-contact-rest-api/entity"
+
 	"github.com/gofiber/fiber/v2"
-	"go-contact-rest-api/model"
+	"github.com/sirupsen/logrus"
+
+	"go-contact-rest-api/middleware"
 	"go-contact-rest-api/service"
 	"go-contact-rest-api/web"
 	"go-contact-rest-api/web/request"
 )
 
 type AuthController struct {
-	AuthService service.AuthService
+	AuthService *service.AuthService
+	Log         *logrus.Logger
 }
 
-func NewAuthController(authService service.AuthService) *AuthController {
+func NewAuthController(logger *logrus.Logger, authService *service.AuthService) *AuthController {
 	return &AuthController{
+		Log:         logger,
 		AuthService: authService,
 	}
 }
@@ -44,7 +50,10 @@ func (ac *AuthController) Login(ctx *fiber.Ctx) error {
 }
 
 func (ac *AuthController) Logout(ctx *fiber.Ctx) error {
-	user := ctx.Locals("user").(*model.User)
+	auth := middleware.GetUser(ctx)
+
+	user := &entity.User{Username: auth.Username}
+
 	err := ac.AuthService.Logout(user)
 	if err != nil {
 		apiResponse := web.ApiResponse{

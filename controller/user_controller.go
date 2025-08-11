@@ -1,45 +1,59 @@
 package controller
 
 import (
-	"github.com/gofiber/fiber/v2"
-	"go-contact-rest-api/model"
+	"go-contact-rest-api/middleware"
 	"go-contact-rest-api/service"
 	"go-contact-rest-api/web"
 	"go-contact-rest-api/web/request"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/sirupsen/logrus"
 )
 
 type UserController struct {
-	UserService service.UserService
+	Log         *logrus.Logger
+	UserService *service.UserService
 }
 
-func NewUserController(userService service.UserService) *UserController {
+func NewUserController(logger *logrus.Logger, userService *service.UserService) *UserController {
 	return &UserController{
+		Log:         logger,
 		UserService: userService,
 	}
 }
 
 func (usrController *UserController) Register(ctx *fiber.Ctx) error {
 
-	registerUserRequest := &request.RegisterUserRequest{}
-	err := ctx.BodyParser(registerUserRequest)
-	if err != nil {
+	requestUser := new(request.RegisterUserRequest)
+	if err := ctx.BodyParser(requestUser); err != nil {
+		usrController.Log.Warnf("CreateUser failed: %v", err)
 		response := web.ApiResponse{
 			Status:  false,
-			Message: "invalid request",
+			Message: "invalid requestUser",
 			Errors:  err.Error(),
 		}
 		return ctx.Status(fiber.StatusBadRequest).JSON(response)
 	}
 
-	response := usrController.UserService.Register(registerUserRequest)
-
+	response, err := usrController.UserService.CreateUser(ctx.UserContext(), requestUser)
+	if err != nil {
+		usrController.Log.Warnf("CreateUser failed: %v", err)
+		response := web.ApiResponse{
+			Status:  false,
+			Message: "CreateUser failed",
+			Errors:  err.Error(),
+		}
+		return ctx.Status(fiber.StatusBadRequest).JSON(response)
+	}
 	return ctx.Status(fiber.StatusOK).JSON(response)
 }
 
 func (usrController *UserController) Update(ctx *fiber.Ctx) error {
-	userUpdateRequest := &request.UserUpdateRequest{}
-	err := ctx.BodyParser(userUpdateRequest)
-	if err != nil {
+	auth := middleware.GetUser(ctx)
+
+	userUpdateRequest := new(request.UserUpdateRequest)
+	if err := ctx.BodyParser(userUpdateRequest); err != nil {
+		usrController.Log.Warnf("CreateUser failed: %v", err)
 		response := web.ApiResponse{
 			Status:  false,
 			Message: "invalid request",
@@ -48,12 +62,11 @@ func (usrController *UserController) Update(ctx *fiber.Ctx) error {
 		return ctx.Status(fiber.StatusBadRequest).JSON(response)
 	}
 
-	userVal := ctx.Locals("user").(*model.User)
-	data, err := usrController.UserService.Update(userVal, userUpdateRequest)
+	data, err := usrController.UserService.Update(ctx.UserContext(), auth.Username, userUpdateRequest)
 	if err != nil {
 		response := web.ApiResponse{
 			Status:  false,
-			Message: "Register failed",
+			Message: "CreateUser failed",
 			Errors:  err.Error(),
 		}
 		return ctx.Status(fiber.StatusBadRequest).JSON(response)
@@ -67,9 +80,9 @@ func (usrController *UserController) Update(ctx *fiber.Ctx) error {
 }
 
 func (usrController *UserController) Get(ctx *fiber.Ctx) error {
-	userResponse, _ := usrController.UserService.Get(ctx.Locals("user").(*model.User))
+	currentUser := middleware.GetUser(ctx)
 	response := web.ApiResponse{
-		Data:   userResponse,
+		Data:   currentUser,
 		Status: true,
 	}
 

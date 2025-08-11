@@ -1,7 +1,8 @@
-package app
+package validator
 
 import (
 	"errors"
+
 	"github.com/go-playground/validator/v10"
 )
 

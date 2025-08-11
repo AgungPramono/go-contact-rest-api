@@ -1,4 +1,4 @@
-package model
+package entity
 
 type Contact struct {
 	ID        string    `gorm:"primaryKey;column:id"`                    // Primary Key

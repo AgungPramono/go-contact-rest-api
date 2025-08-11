@@ -2,11 +2,8 @@ package service
 
 import (
 	"context"
-	"errors"
-	"go-contact-rest-api/app"
 	"go-contact-rest-api/entity"
 	"go-contact-rest-api/repository"
-	"go-contact-rest-api/web"
 	"go-contact-rest-api/web/request"
 	"go-contact-rest-api/web/response"
 
@@ -18,23 +15,23 @@ import (
 )
 
 type UserService struct {
-	DB         *gorm.DB
-	Log        *logrus.Logger
-	Validate   *validator.Validate
-	repository *repository.UserRepository
+	DB             *gorm.DB
+	Log            *logrus.Logger
+	Validate       *validator.Validate
+	UserRepository *repository.UserRepository
 }
 
 func NewUserService(DB *gorm.DB, logger *logrus.Logger, validate *validator.Validate,
 	repository *repository.UserRepository) *UserService {
 	return &UserService{
-		repository: repository,
-		DB:         DB,
-		Log:        logger,
-		Validate:   validate,
+		UserRepository: repository,
+		DB:             DB,
+		Log:            logger,
+		Validate:       validate,
 	}
 }
 
-func (service UserService) Verify(ctx context.Context, request *request.VerifyUserRequest) (*entity.User, error) {
+func (service UserService) Verify(ctx context.Context, request *request.VerifyUserRequest) (*response.Auth, error) {
 	tx := service.DB.WithContext(ctx).Begin()
 	defer tx.Rollback()
 
@@ -44,58 +41,82 @@ func (service UserService) Verify(ctx context.Context, request *request.VerifyUs
 	}
 
 	user := new(entity.User)
-	if err := service.repository.FindByToken(user, request.Token, tx); err != nil {
-		return nil, err
+	if err := service.UserRepository.FindByToken(user, request.Token, tx); err != nil {
+		service.Log.Warnf("Failed to find user by token: %v", err)
+		return nil, fiber.ErrNotFound
 	}
-	return user, nil
+
+	if err := tx.Commit().Error; err != nil {
+		service.Log.Warnf("Failed to commit transaction: %v", err)
+		return nil, fiber.ErrInternalServerError
+	}
+
+	return &response.Auth{
+		Id:             user.Name,
+		TokenExpiredAt: user.TokenExpiredAt,
+		Username:       user.Username,
+	}, nil
 }
 
-func (service UserService) Register(request *request.RegisterUserRequest) web.StatusResponse {
+func (service UserService) CreateUser(ctx context.Context, request *request.RegisterUserRequest) (*response.UserResponse, error) {
+	tx := service.DB.WithContext(ctx).Begin()
+	defer tx.Rollback()
 
-	err2 := service.Validate.Struct(request)
-	if err2 != nil {
-		parseErr := app.ParseValidationErrors(err2)
-		return web.CreateResponse(fiber.StatusBadRequest, parseErr, nil, false)
+	err := service.Validate.Struct(request)
+	if err != nil {
+		service.Log.Warnf("Invalid request body: %+v", err)
+		return nil, fiber.ErrBadRequest
 	}
 
-	_, err := service.repository.ExistById(request.Username, service.DB)
-	if err == nil {
-		return web.CreateResponse(fiber.StatusBadRequest, "Username already exist", nil, false)
+	total, err := service.UserRepository.CountById(tx, request.Username)
+	if err != nil {
+		service.Log.Warnf("Failed to count user by id: %v", err)
+		return nil, fiber.ErrInternalServerError
 	}
 
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return web.CreateResponse(fiber.StatusInternalServerError, "Internal server error", nil, false)
+	if total > 0 {
+		service.Log.Warnf("User already exist with id: %+v", err)
+		return nil, fiber.ErrConflict
 	}
 
 	password, err := bcrypt.GenerateFromPassword([]byte(request.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return web.CreateResponse(fiber.StatusInternalServerError, "Internal server error", nil, false)
+		service.Log.Warnf("Failed to generate password: %v", err)
+		return nil, fiber.ErrInternalServerError
 	}
 
-	user := entity.User{
+	user := &entity.User{
 		Name:     request.Name,
 		Username: request.Username,
 		Password: string(password),
 		Token:    nil,
 	}
-	err = service.repository.Save(&user, service.DB)
-	if err != nil {
-		return web.CreateResponse(fiber.StatusInternalServerError, "register user failed", nil, false)
+
+	if err := service.UserRepository.Create(tx, user); err != nil {
+		service.Log.Warnf("Failed to save user: %v", err)
+		return nil, fiber.ErrInternalServerError
 	}
-	return web.CreateResponse(fiber.StatusOK, nil, "OK", true)
+
+	if err := tx.Commit().Error; err != nil {
+		service.Log.Warnf("Failed to commit transaction: %v", err)
+		return nil, fiber.ErrInternalServerError
+	}
+	return response.UserToResponse(user), nil
 }
 
-func Get(user *entity.User) response.UserResponse {
-	return response.UserResponse{
-		Username: user.Username,
-		Name:     user.Name,
-	}
-}
+func (service UserService) Update(ctx context.Context, id string, request *request.UserUpdateRequest) (*response.UserResponse, error) {
+	tx := service.DB.WithContext(ctx).Begin()
+	defer tx.Rollback()
 
-func (service UserService) Update(user *entity.User, request *request.UserUpdateRequest) (response.UserResponse, error) {
-	err := service.Validate.Struct(request)
-	if err != nil {
-		return response.UserResponse{}, fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := service.Validate.Struct(request); err != nil {
+		service.Log.Warnf("Invalid request body: %+v", err)
+		return nil, fiber.ErrBadRequest
+	}
+
+	user := new(entity.User)
+	if err := service.UserRepository.FindById(tx, user, id); err != nil {
+		service.Log.Warnf("Failed to find user by id: %v", err)
+		return nil, fiber.ErrNotFound
 	}
 
 	if request.Name != "" {
@@ -105,18 +126,20 @@ func (service UserService) Update(user *entity.User, request *request.UserUpdate
 	if request.Password != "" {
 		password, err := bcrypt.GenerateFromPassword([]byte(request.Password), bcrypt.DefaultCost)
 		if err != nil {
-			return response.UserResponse{}, fiber.NewError(fiber.StatusInternalServerError, "Internal server error")
+			service.Log.Warnf("Failed to generate password: %v", err)
+			return nil, fiber.ErrInternalServerError
 		}
 		user.Password = string(password)
 	}
 
-	err = service.repository.Update(user, service.DB)
-	if err != nil {
-		return response.UserResponse{}, fiber.NewError(fiber.StatusInternalServerError, "Failed to update user")
+	if err := service.UserRepository.Update(tx, user); err != nil {
+		service.Log.Warnf("Failed to update user: %v", err)
+		return nil, fiber.ErrInternalServerError
 	}
-	return Get(user), nil
-}
 
-func (service UserService) Get(user *entity.User) (response.UserResponse, error) {
-	return Get(user), nil
+	if err := tx.Commit().Error; err != nil {
+		service.Log.Warnf("Failed to commit transaction: %v", err)
+		return nil, fiber.ErrInternalServerError
+	}
+	return response.UserToResponse(user), nil
 }

@@ -1,6 +1,6 @@
 # 📇 Go Contact REST API
 
-A modular and high-performance RESTful API for managing contacts, built with modern Go technologies. This project is part of a fullstack **Contact Management System**, where this repository provides the backend API services.
+A modular and high-performance RESTful API for managing contacts, built with modern Go technologies. This project is part of a fullstack **Contact Management System**, where this UserRepository provides the backend API services.
 
 > 👉 Frontend Repository: [AgungPramono/contact-management](https://github.com/AgungPramono/contact-management)
 
@@ -39,7 +39,7 @@ Here are the main technologies used in this project:
 
 ## 📄 License
 
-Copyright (c) 2025 Agung Pramono
+Copyright (ctx) 2025 Agung Pramono
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

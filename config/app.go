@@ -2,7 +2,9 @@ package config
 
 import (
 	"go-contact-rest-api/controller"
+	"go-contact-rest-api/middleware"
 	"go-contact-rest-api/repository"
+	route2 "go-contact-rest-api/route"
 	"go-contact-rest-api/service"
 
 	"github.com/go-playground/validator/v10"
@@ -27,16 +29,29 @@ func Bootstrap(config *BootstrapConfig) {
 	addressRepository := repository.NewAddressRepository(config.Log)
 
 	//setup service
+	authService := service.NewAuthService(config.DB, config.Validate, config.Log, userRepository)
 	userService := service.NewUserService(config.DB, config.Log, config.Validate, userRepository)
 	contactService := service.NewContactService(config.DB, config.Validate, config.Log, contactRepository)
 	addressService := service.NewAddressService(config.DB, config.Validate, config.Log, addressRepository, contactRepository)
 
 	//setup controller
-	controller.NewUserController(config.Log, userService)
-	controller.NewContactController(config.Log, contactService)
-	controller.NewAddressController(config.Log, addressService)
+	userController := controller.NewUserController(config.Log, userService)
+	authController := controller.NewAuthController(config.Log, authService)
+	contactController := controller.NewContactController(config.Log, contactService)
+	addressController := controller.NewAddressController(config.Log, addressService)
 
 	//setup middleware
+	authMiddleware := middleware.NewAuth(userService)
 
 	//setup route
+	routeConfig := route2.RouterConfig{
+		App:               config.App,
+		UserController:    userController,
+		AuthController:    authController,
+		ContactController: contactController,
+		AddressController: addressController,
+		AuthMiddleware:    authMiddleware,
+	}
+
+	routeConfig.Setup()
 }

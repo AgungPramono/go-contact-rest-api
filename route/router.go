@@ -1,31 +1,43 @@
-package helper
+package route
 
 import (
+	"go-contact-rest-api/controller"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
-	app2 "go-contact-rest-api/app"
-	"go-contact-rest-api/controller"
-	"go-contact-rest-api/service"
 )
 
-type Handler struct {
-	UserController    controller.UserController
-	AuthController    controller.AuthController
-	ContactController controller.ContactController
-	AddressController controller.AddressController
+type RouterConfig struct {
+	App               *fiber.App
+	UserController    *controller.UserController
+	AuthController    *controller.AuthController
+	ContactController *controller.ContactController
+	AddressController *controller.AddressController
+	AuthMiddleware    fiber.Handler
 }
 
-func SetupRouter(app *fiber.App, h *Handler, service service.UserService) {
-	app.Use(cors.New(cors.Config{
+func setupHeader(app *fiber.App) fiber.Router {
+	return app.Use(cors.New(cors.Config{
 		AllowOrigins: "http://localhost:8081",
-		AllowHeaders: "X-Api-Token,Origin, Content-Type, Accept,Authorization,Access-Control-Allow-Header,Access-Control-Allow-Origin",
-		AllowMethods: "GET, POST, PUT, DELETE,PATCH",
+		AllowHeaders: "X-Api-Token, Origin, Content-Type, Accept, Authorization",
+		AllowMethods: "GET, POST, PUT, DELETE, PATCH",
 	}))
+}
 
-	app.Post("/api/auth/login", h.AuthController.Login)
-	app.Post("/api/users", h.UserController.Register)
+func (h *RouterConfig) Setup() {
+	setupHeader(h.App)
+	h.setupGuestRoute()
+	h.setupAuthRoute()
+}
 
-	api := app.Group("/api", app2.UserResolver(service))
+func (h *RouterConfig) setupGuestRoute() {
+	h.App.Post("/api/auth/login", h.AuthController.Login)
+	h.App.Post("/api/users", h.UserController.Register)
+}
+
+func (h *RouterConfig) setupAuthRoute() {
+
+	api := h.App.Group("/api", h.AuthMiddleware)
 	api.Patch("/users/current", h.UserController.Update)
 	api.Get("/users/current", h.UserController.Get)
 
