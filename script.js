@@ -23,7 +23,7 @@ export default function () {
 
     const params = {
         headers: {
-            'Authorization': '095b2f50-c2f5-467d-8972-2572e5d8a39d',
+            'Authorization': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHBpcmVkIjoxNzU3NDc5NDc3ODA2LCJpZCI6IiIsInVzZXJuYW1lIjoiam9rbyJ9.L8cPDHbd1OQmPbMlYcHch1PjxYw2Y2x-EucjCy7kLlA',
             'Content-Type': 'application/json',
         },
     };

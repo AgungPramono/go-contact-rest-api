@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K6 Performance Test Comparison Report</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50, #3498db);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        /* Executive Summary Styles */
+        .executive-summary {
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            border-left: 5px solid #28a745;
+        }
+
+        .executive-summary h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .success-alert {
+            background: linear-gradient(135deg, #d4edda, #c3e6cb);
+            border: 2px solid #28a745;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .success-alert h3 {
+            color: #155724;
+            margin-bottom: 10px;
+            font-size: 1.5em;
+        }
+
+        .success-alert p {
+            color: #155724;
+            font-weight: 600;
+        }
+
+        .summary-content {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 30px;
+            align-items: start;
+        }
+
+        .summary-text p {
+            margin-bottom: 15px;
+            text-align: justify;
+            line-height: 1.7;
+        }
+
+        .summary-text ul {
+            margin-left: 20px;
+            margin-bottom: 15px;
+        }
+
+        .summary-text li {
+            margin-bottom: 8px;
+            line-height: 1.6;
+        }
+
+        .summary-text code {
+            background: #f1f3f4;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .summary-metrics {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .kpi-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            border: 2px solid #e9ecef;
+        }
+
+        .kpi-card.excellent {
+            border-color: #28a745;
+            background: #d4edda;
+        }
+
+        .kpi-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #28a745;
+        }
+
+        .kpi-value.excellent {
+            color: #28a745;
+        }
+
+        .kpi-label {
+            color: #6c757d;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+
+        /* Comparison Section */
+        .comparison-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        .test-result {
+            padding: 25px;
+            border-radius: 15px;
+            border: 3px solid;
+        }
+
+        .test-success {
+            background: linear-gradient(135deg, #d4edda, #c3e6cb);
+            border-color: #28a745;
+        }
+
+        .test-excellent {
+            background: linear-gradient(135deg, #cce5ff, #b3d9ff);
+            border-color: #007bff;
+        }
+
+        .test-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .test-title {
+            font-size: 1.3em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .test-status {
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .status-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .status-excellent {
+            background: #007bff;
+            color: white;
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+        }
+
+        .metric-row:last-child {
+            border-bottom: none;
+        }
+
+        .metric-label {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .metric-value {
+            font-weight: 500;
+            color: #2c3e50;
+        }
+
+        .value-success {
+            color: #28a745;
+            font-weight: bold;
+        }
+
+        .value-excellent {
+            color: #007bff;
+            font-weight: bold;
+        }
+
+        /* Performance Winner Section */
+        .winner-section {
+            background: linear-gradient(135deg, #fff3cd, #ffeaa7);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            border-left: 5px solid #ffc107;
+        }
+
+        .winner-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 4px solid #007bff;
+        }
+
+        .winner-metric {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .winner-improvement {
+            color: #007bff;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        /* Charts */
+        .chart-container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .chart-container h2 {
+            margin-bottom: 20px;
+            color: #2c3e50;
+            text-align: center;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 400px;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 30px;
+        }
+
+        /* Migration Recommendations */
+        .migration-section {
+            background: linear-gradient(135deg, #cce5ff, #b3d9ff);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            border-left: 5px solid #007bff;
+        }
+
+        .migration-item {
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #007bff;
+        }
+
+        .migration-priority {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 15px;
+            font-size: 0.8em;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .priority-high {
+            background: #28a745;
+            color: white;
+        }
+
+        .priority-medium {
+            background: #ffc107;
+            color: #212529;
+        }
+
+        /* Data Table */
+        .data-table {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            overflow-x: auto;
+        }
+
+        .data-table h2 {
+            margin-bottom: 20px;
+            color: #2c3e50;
+            text-align: center;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #2c3e50;
+            position: sticky;
+            top: 0;
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        .status-pass {
+            background: #e8f5e8;
+            color: #27ae60;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+
+        .status-excellent {
+            background: #cce5ff;
+            color: #007bff;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+
+        @media (max-width: 768px) {
+            .summary-content, .comparison-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🚀 K6 Performance Test Comparison Report</h1>
+        <p>Authorization Token vs JWT Validation | Endpoint: GET /api/hello</p>
+    </div>
+
+    <div class="content">
+        <!-- Success Alert -->
+        <div class="success-alert">
+            <h3>✅ JWT IMPLEMENTATION SUCCESS!</h3>
+            <p>JWT validation now working perfectly with outstanding performance results!</p>
+        </div>
+
+        <!-- Executive Summary -->
+        <div class="executive-summary">
+            <h2>📋 Executive Summary</h2>
+            <div class="summary-content">
+                <div class="summary-text">
+                    <p><strong>Test Comparison Overview:</strong> Perbandingan performance test antara implementasi authorization token vs JWT validation menunjukkan hasil yang sangat positif. Kedua implementasi berhasil memenuhi semua threshold dengan JWT menunjukkan performa yang superior.</p>
+
+                    <p><strong>Key Findings:</strong></p>
+                    <ul>
+                        <li>✅ <strong>Perfect Success:</strong> Kedua implementasi mencapai 100% success rate atau mendekati perfect</li>
+                        <li>🚀 <strong>JWT Superior Performance:</strong> JWT 61x lebih cepat dengan average response time 0.93ms vs 56.7ms</li>
+                        <li>📈 <strong>Massive Throughput Improvement:</strong> JWT mencapai 25,596 req/s vs 459.7 req/s (5,572% peningkatan)</li>
+                        <li>⚡ <strong>Scalability Excellence:</strong> JWT dapat menangani volume request yang jauh lebih tinggi (1.79M vs 32K)</li>
+                    </ul>
+
+                    <p><strong>Business Impact:</strong> JWT implementation siap untuk production dengan performa yang jauh melebihi authorization token. Sistem dapat mendukung scale yang lebih besar dengan response time yang sangat cepat dan reliability yang excellent.</p>
+                </div>
+                <div class="summary-metrics">
+                    <div class="kpi-card excellent">
+                        <div class="kpi-value excellent">A++</div>
+                        <div class="kpi-label">JWT Grade</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-value">A+</div>
+                        <div class="kpi-label">Token Grade</div>
+                    </div>
+                    <div class="kpi-card excellent">
+                        <div class="kpi-value excellent">61x</div>
+                        <div class="kpi-label">JWT Speed Boost</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comparison Section -->
+        <div class="comparison-section">
+            <h2>⚖️ Performance Comparison</h2>
+            <div class="comparison-grid">
+                <div class="test-result test-success">
+                    <div class="test-header">
+                        <div class="test-title">🔑 Authorization Token</div>
+                        <span class="test-status status-success">SUCCESS</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Total Requests:</span>
+                        <span class="metric-value value-success">32,202</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Success Rate:</span>
+                        <span class="metric-value value-success">99.92%</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Avg Response Time:</span>
+                        <span class="metric-value value-success">56.7ms</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">95th Percentile:</span>
+                        <span class="metric-value value-success">66.63ms</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Throughput:</span>
+                        <span class="metric-value value-success">459.7 req/s</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">HTTP Errors:</span>
+                        <span class="metric-value value-success">0.00%</span>
+                    </div>
+                </div>
+
+                <div class="test-result test-excellent">
+                    <div class="test-header">
+                        <div class="test-title">🔐 JWT Validation</div>
+                        <span class="test-status status-excellent">EXCELLENT</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Total Requests:</span>
+                        <span class="metric-value value-excellent">1,791,749</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Success Rate:</span>
+                        <span class="metric-value value-excellent">100.00%</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Avg Response Time:</span>
+                        <span class="metric-value value-excellent">0.93ms</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">95th Percentile:</span>
+                        <span class="metric-value value-excellent">3.53ms</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Throughput:</span>
+                        <span class="metric-value value-excellent">25,596 req/s</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">HTTP Errors:</span>
+                        <span class="metric-value value-excellent">0.00%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Performance Winner Analysis -->
+        <div class="winner-section">
+            <h2>🏆 JWT Performance Winner Analysis</h2>
+
+            <div class="winner-card">
+                <h3>⚡ Response Time Champion</h3>
+                <div class="winner-metric">
+                    <span>Average Response Time:</span>
+                    <span class="winner-improvement">6,089% faster (0.93ms vs 56.7ms)</span>
+                </div>
+                <div class="winner-metric">
+                    <span>95th Percentile:</span>
+                    <span class="winner-improvement">1,787% faster (3.53ms vs 66.63ms)</span>
+                </div>
+            </div>
+
+            <div class="winner-card">
+                <h3>🚀 Throughput Champion</h3>
+                <div class="winner-metric">
+                    <span>Requests per Second:</span>
+                    <span class="winner-improvement">5,572% increase (25,596 vs 459.7)</span>
+                </div>
+                <div class="winner-metric">
+                    <span>Total Volume Handled:</span>
+                    <span class="winner-improvement">5,564% more requests (1.79M vs 32K)</span>
+                </div>
+            </div>
+
+            <div class="winner-card">
+                <h3>📊 Reliability Champion</h3>
+                <div class="winner-metric">
+                    <span>Success Rate:</span>
+                    <span class="winner-improvement">Perfect 100.00% vs 99.92%</span>
+                </div>
+                <div class="winner-metric">
+                    <span>Zero Failed Checks:</span>
+                    <span class="winner-improvement">5,375,247/5,375,247 passed</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Migration Recommendations -->
+        <div class="migration-section">
+            <h2>🎯 Migration Recommendations</h2>
+
+            <div class="migration-item">
+                <span class="migration-priority priority-high">HIGH</span>
+                <strong>Immediate JWT Migration:</strong> Migrate dari authorization token ke JWT untuk mendapatkan performance boost yang signifikan
+            </div>
+
+            <div class="migration-item">
+                <span class="migration-priority priority-high">HIGH</span>
+                <strong>Infrastructure Optimization:</strong> Siapkan infrastruktur untuk menangani throughput 25x lebih tinggi
+            </div>
+
+            <div class="migration-item">
+                <span class="migration-priority priority-medium">MEDIUM</span>
+                <strong>Monitoring Enhancement:</strong> Update monitoring system untuk track performance metrics yang baru
+            </div>
+
+            <div class="migration-item">
+                <span class="migration-priority priority-medium">MEDIUM</span>
+                <strong>Load Testing:</strong> Lakukan stress testing dengan load lebih tinggi untuk validate JWT limits
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-grid">
+            <div class="chart-container">
+                <h2>📊 Success Rate Comparison</h2>
+                <div class="chart-wrapper">
+                    <canvas id="successRateChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <h2>⚡ Response Time Comparison</h2>
+                <div class="chart-wrapper">
+                    <canvas id="responseTimeChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <h2>🚀 Throughput Comparison</h2>
+            <div class="chart-wrapper">
+                <canvas id="throughputChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Detailed Comparison Table -->
+        <div class="data-table">
+            <h2>📋 Detailed Metrics Comparison</h2>
+            <table>
+                <thead>
+                <tr>
+                    <th>Metric</th>
+                    <th>Authorization Token</th>
+                    <th>JWT Validation</th>
+                    <th>Improvement</th>
+                    <th>Status</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td>Total Requests</td>
+                    <td>32,202</td>
+                    <td>1,791,749</td>
+                    <td>+5,564%</td>
+                    <td><span class="status-excellent">Massive Volume</span></td>
+                </tr>
+                <tr>
+                    <td>Success Rate</td>
+                    <td>99.92%</td>
+                    <td>100.00%</td>
+                    <td>+0.08%</td>
+                    <td><span class="status-excellent">Perfect</span></td>
+                </tr>
+                <tr>
+                    <td>Average Response Time</td>
+                    <td>56.7ms</td>
+                    <td>0.93ms</td>
+                    <td>-98.4% (61x faster)</td>
+                    <td><span class="status-excellent">Outstanding</span></td>
+                </tr>
+                <tr>
+                    <td>Median Response Time</td>
+                    <td>53.13ms</td>
+                    <td>0.53ms</td>
+                    <td>-99.0%</td>
+                    <td><span class="status-excellent">Excellent</span></td>
+                </tr>
+                <tr>
+                    <td>95th Percentile</td>
+                    <td>66.63ms</td>
+                    <td>3.53ms</td>
+                    <td>-94.7% (19x faster)</td>
+                    <td><span class="status-excellent">Superior</span></td>
+                </tr>
+                <tr>
+                    <td>Max Response Time</td>
+                    <td>214.03ms</td>
+                    <td>50.22ms</td>
+                    <td>-76.5%</td>
+                    <td><span class="status-excellent">Much Better</span></td>
+                </tr>
+                <tr>
+                    <td>Throughput</td>
+                    <td>459.7 req/s</td>
+                    <td>25,596 req/s</td>
+                    <td>+5,572%</td>
+                    <td><span class="status-excellent">Exceptional</span></td>
+                </tr>
+                <tr>
+                    <td>HTTP Error Rate</td>
+                    <td>0.00%</td>
+                    <td>0.00%</td>
+                    <td>Same</td>
+                    <td><span class="status-pass">Both Perfect</span></td>
+                </tr>
+                <tr>
+                    <td>Data Transfer (received)</td>
+                    <td>72 kB/s</td>
+                    <td>4.0 MB/s</td>
+                    <td>+5,556%</td>
+                    <td><span class="status-excellent">High Performance</span></td>
+                </tr>
+                <tr>
+                    <td>Production Readiness</td>
+                    <td>Ready</td>
+                    <td>Highly Recommended</td>
+                    <td>Upgrade Path</td>
+                    <td><span class="status-excellent">Migration Ready</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Success Rate Comparison
+    const ctx1 = document.getElementById('successRateChart').getContext('2d');
+    new Chart(ctx1, {
+        type: 'bar',
+        data: {
+            labels: ['Authorization Token', 'JWT Validation'],
+            datasets: [{
+                label: 'Success Rate (%)',
+                data: [99.92, 100.00],
+                backgroundColor: ['#28a745', '#007bff'],
+                borderColor: ['#1e7e34', '#0056b3'],
+                borderWidth: 2,
+                borderRadius: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    title: {
+                        display: true,
+                        text: 'Success Rate (%)'
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+
+    // Response Time Comparison
+    const ctx2 = document.getElementById('responseTimeChart').getContext('2d');
+    new Chart(ctx2, {
+        type: 'radar',
+        data: {
+            labels: ['Avg (ms)', 'Median (ms)', '90th %ile (ms)', '95th %ile (ms)', 'Max (ms)'],
+            datasets: [{
+                label: 'Authorization Token',
+                data: [56.7, 53.13, 64.13, 66.63, 214.03],
+                backgroundColor: 'rgba(40, 167, 69, 0.2)',
+                borderColor: '#28a745',
+                borderWidth: 3,
+                pointRadius: 5
+            }, {
+                label: 'JWT Validation',
+                data: [0.93, 0.53, 2.51, 3.53, 50.22],
+                backgroundColor: 'rgba(0, 123, 255, 0.2)',
+                borderColor: '#007bff',
+                borderWidth: 3,
+                pointRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                r: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Response Time (ms)'
+                    }
+                }
+            }
+        }
+    });
+
+    // Throughput Comparison
+    const ctx3 = document.getElementById('throughputChart').getContext('2d');
+    new Chart(ctx3, {
+        type: 'bar',
+        data: {
+            labels: ['Authorization Token', 'JWT Validation'],
+            datasets: [{
+                label: 'Throughput (req/s)',
+                data: [459.7, 25596],
+                backgroundColor: ['#28a745', '#007bff'],
+                borderColor: ['#1e7e34', '#0056b3'],
+                borderWidth: 2,
+                borderRadius: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Requests per Second'
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+</script>
+</body>
+</html>
