@@ -23,7 +23,7 @@ export default function () {
 
     const params = {
         headers: {
-            'Authorization': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHBpcmVkIjoxNzU3NDc5NDc3ODA2LCJpZCI6IiIsInVzZXJuYW1lIjoiam9rbyJ9.L8cPDHbd1OQmPbMlYcHch1PjxYw2Y2x-EucjCy7kLlA',
+            'Authorization': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHBpcmVkIjoxNzU3NDk5MjcwNjkyLCJpZCI6IiIsInVzZXJuYW1lIjoiam9rbyJ9.JjLKUJ5pORLB7hWr1zMcFQYKrEabYQ3eIYEaQnU3u4w',
             'Content-Type': 'application/json',
         },
     };

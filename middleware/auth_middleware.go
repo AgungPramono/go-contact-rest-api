@@ -14,7 +14,7 @@ func NewAuth(userService *service.UserService, tokenUtil *util.TokenUtil) fiber.
 		userRequest := request.VerifyUserRequest{Token: ctx.Get("Authorization", "NOT_FOUND")}
 		userService.Log.Debugf("Authorization: %v", userRequest.Token)
 
-		auth, err := tokenUtil.ParseToken(userRequest.Token)
+		auth, err := tokenUtil.ParseToken(ctx.UserContext(), userRequest.Token)
 		if err != nil {
 			userService.Log.WithError(err).Error("Failed to parse token: %+v", err)
 			return fiber.ErrUnauthorized

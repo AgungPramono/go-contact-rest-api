@@ -36,7 +36,7 @@ func (ac *AuthController) Login(ctx *fiber.Ctx) error {
 		return ctx.Status(fiber.StatusBadRequest).JSON(response)
 	}
 
-	tokenResponse, err := ac.AuthService.Login(&loginRequest)
+	tokenResponse, err := ac.AuthService.Login(ctx.UserContext(), &loginRequest)
 	if err != nil {
 		apiResponse := web.ApiResponse{
 			Errors: err.Error(),

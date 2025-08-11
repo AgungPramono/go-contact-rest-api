@@ -10,17 +10,19 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
+	"github.com/redis/go-redis/v9"
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
 	"gorm.io/gorm"
 )
 
 type BootstrapConfig struct {
-	DB       *gorm.DB
-	App      *fiber.App
-	Log      *logrus.Logger
-	Config   *viper.Viper
-	Validate *validator.Validate
+	DB          *gorm.DB
+	App         *fiber.App
+	Log         *logrus.Logger
+	Config      *viper.Viper
+	Validate    *validator.Validate
+	RedisClient *redis.Client
 }
 
 func Bootstrap(config *BootstrapConfig) {
@@ -29,7 +31,7 @@ func Bootstrap(config *BootstrapConfig) {
 	contactRepository := repository.NewContactRepository(config.Log)
 	addressRepository := repository.NewAddressRepository(config.Log)
 
-	tokenUtil := util.NewTokenUtil("9652ihsdify52079rq(*^&&(740Q09845KLHW0Q2")
+	tokenUtil := util.NewTokenUtil("9652ihsdify52079rq(*^&&(740Q09845KLHW0Q2", config.RedisClient)
 
 	//setup service
 	authService := service.NewAuthService(config.DB, config.Validate, config.Log, userRepository, tokenUtil)

@@ -12,13 +12,15 @@ func main() {
 	db := config.NewDatabase(viperConfig, log)
 	validate := config.NewValidator(viperConfig)
 	app := config.NewFiber(viperConfig)
+	redis := config.NewRedis(viperConfig)
 
 	config.Bootstrap(&config.BootstrapConfig{
-		Config:   viperConfig,
-		Log:      log,
-		DB:       db,
-		Validate: validate,
-		App:      app,
+		Config:      viperConfig,
+		Log:         log,
+		DB:          db,
+		Validate:    validate,
+		App:         app,
+		RedisClient: redis,
 	})
 
 	webPort := viperConfig.GetInt("web.port")

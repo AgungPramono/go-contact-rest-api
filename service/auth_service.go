@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"go-contact-rest-api/entity"
 	"go-contact-rest-api/helper/util"
@@ -35,7 +36,7 @@ func NewAuthService(DB *gorm.DB, validate *validator.Validate, logger *logrus.Lo
 	}
 }
 
-func (service AuthService) Login(loginUser *request.LoginRequest) (*web.TokenResponse, error) {
+func (service AuthService) Login(ctx context.Context, loginUser *request.LoginRequest) (*web.TokenResponse, error) {
 	err := service.Validate.Struct(loginUser)
 	if err != nil {
 		parseErr := validator2.ParseValidationErrors(err)
@@ -52,9 +53,10 @@ func (service AuthService) Login(loginUser *request.LoginRequest) (*web.TokenRes
 		return nil, fiber.NewError(fiber.StatusUnauthorized, "Username or password is wrong")
 	}
 
-	token, expired, err := service.TokenUtil.CreateToken(&response.Auth{
+	token, expired, err := service.TokenUtil.CreateToken(ctx, &response.Auth{
 		Username: user.Username,
 	})
+
 	if err != nil {
 		service.Log.WithError(err).Errorf("Failed to create token: %v", err)
 		return nil, err
