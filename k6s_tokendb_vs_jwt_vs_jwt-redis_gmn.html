@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dasbor Laporan Performa k6</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .card {
+            background-color: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+        .table-header {
+            background-color: #f9fafb;
+        }
+        .kpi-card {
+            border-left-width: 4px;
+        }
+        .kpi-success { border-color: #10b981; }
+        .kpi-warning { border-color: #f59e0b; }
+        .kpi-danger { border-color: #ef4444; }
+    </style>
+</head>
+<body class="p-4 sm:p-6 md:p-8">
+<div class="max-w-7xl mx-auto">
+    <!-- Header -->
+    <header class="mb-8 text-center">
+        <h1 class="text-3xl sm:text-4xl font-bold text-gray-800">Laporan Perbandingan Hasil Performance Test k6</h1>
+        <p class="text-lg text-gray-500 mt-2">Analisis Performa Metode Autentikasi: Token Database vs. JWT vs. JWT + Redis</p>
+    </header>
+
+    <!-- Executive Summary & SLA Compliance -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+        <div class="card p-6">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4 border-b pb-2">Ringkasan Eksekutif</h2>
+            <p class="text-gray-600 leading-relaxed">
+                Pengujian performa dilakukan pada tiga skenario autentikasi yang berbeda untuk mengevaluasi efisiensi dan skalabilitas. Hasilnya menunjukkan perbedaan performa yang sangat signifikan:
+            </p>
+            <ul class="list-disc list-inside mt-4 space-y-2 text-gray-600">
+                <li><strong>Token Database:</strong> Menunjukkan performa paling lambat dengan <em>request rate</em> terendah (<strong>~460 req/s</strong>) dan <em>response time</em> p(95) tertinggi (<strong>66.63ms</strong>). Terdapat juga tingkat kesalahan (0.23%), yang mengindikasikan adanya potensi masalah di bawah beban.</li>
+                <li><strong>JWT:</strong> Menghasilkan peningkatan performa yang dramatis. <em>Request rate</em> melonjak menjadi <strong>~25,600 req/s</strong> dan <em>response time</em> p(95) turun drastis menjadi <strong>3.53ms</strong> tanpa adanya kesalahan.</li>
+                <li><strong>JWT + Redis:</strong> Meskipun masih sangat cepat, skenario ini menunjukkan performa sedikit lebih rendah dibandingkan JWT murni, dengan <em>request rate</em> <strong>~9,500 req/s</strong> dan <em>response time</em> p(95) <strong>6.45ms</strong>. Penurunan ini kemungkinan disebabkan oleh latensi jaringan tambahan saat berkomunikasi dengan Redis.</li>
+            </ul>
+            <p class="mt-4 font-semibold text-gray-700">
+                <strong>Kesimpulan:</strong> Implementasi <strong>JWT murni</strong> adalah pemenang yang jelas, menawarkan performa dan efisiensi tertinggi. Metode ini secara signifikan mengurangi beban pada database dan memberikan waktu respons yang sangat cepat.
+            </p>
+        </div>
+        <div class="card p-6">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4 border-b pb-2">Kepatuhan SLA (Service Level Agreement)</h2>
+            <p class="text-gray-600 mb-4">Analisis kepatuhan terhadap SLA yang ditetapkan (<strong class="font-medium">Error Rate < 1%</strong> dan <strong class="font-medium">p(95) Response Time < 100ms</strong>).</p>
+            <div class="space-y-4">
+                <div class="kpi-card kpi-warning p-4 rounded-lg">
+                    <h3 class="font-semibold text-lg text-gray-800">1. Token Database</h3>
+                    <div class="flex justify-between items-center mt-2">
+                        <span class="text-gray-600">Error Rate: <strong>0.23%</strong></span>
+                        <span class="text-sm font-medium bg-amber-100 text-amber-800 py-1 px-2 rounded-full">Peringatan</span>
+                    </div>
+                    <div class="flex justify-between items-center mt-1">
+                        <span class="text-gray-600">p(95) Response Time: <strong>66.63ms</strong></span>
+                        <span class="text-sm font-medium bg-green-100 text-green-800 py-1 px-2 rounded-full">Memenuhi SLA</span>
+                    </div>
+                    <p class="text-sm text-gray-500 mt-2">Meskipun <em>response time</em> memenuhi SLA, adanya <em>error rate</em> menunjukkan potensi ketidakstabilan.</p>
+                </div>
+                <div class="kpi-card kpi-success p-4 rounded-lg">
+                    <h3 class="font-semibold text-lg text-gray-800">2. JWT</h3>
+                    <div class="flex justify-between items-center mt-2">
+                        <span class="text-gray-600">Error Rate: <strong>0.00%</strong></span>
+                        <span class="text-sm font-medium bg-green-100 text-green-800 py-1 px-2 rounded-full">Memenuhi SLA</span>
+                    </div>
+                    <div class="flex justify-between items-center mt-1">
+                        <span class="text-gray-600">p(95) Response Time: <strong>3.53ms</strong></span>
+                        <span class="text-sm font-medium bg-green-100 text-green-800 py-1 px-2 rounded-full">Memenuhi SLA</span>
+                    </div>
+                    <p class="text-sm text-green-700 mt-2 font-semibold">Performa luar biasa, jauh melampaui target SLA.</p>
+                </div>
+                <div class="kpi-card kpi-success p-4 rounded-lg">
+                    <h3 class="font-semibold text-lg text-gray-800">3. JWT + Redis</h3>
+                    <div class="flex justify-between items-center mt-2">
+                        <span class="text-gray-600">Error Rate: <strong>0.00%</strong></span>
+                        <span class="text-sm font-medium bg-green-100 text-green-800 py-1 px-2 rounded-full">Memenuhi SLA</span>
+                    </div>
+                    <div class="flex justify-between items-center mt-1">
+                        <span class="text-gray-600">p(95) Response Time: <strong>6.45ms</strong></span>
+                        <span class="text-sm font-medium bg-green-100 text-green-800 py-1 px-2 rounded-full">Memenuhi SLA</span>
+                    </div>
+                    <p class="text-sm text-green-700 mt-2 font-semibold">Performa sangat baik dan sepenuhnya mematuhi SLA.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- NEW SECTION: Quality & Throughput -->
+    <div class="mb-8">
+        <h2 class="text-2xl font-semibold text-gray-700 mb-4 text-center">Analisis Kualitas & Throughput</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Quality Metrics -->
+            <div class="card p-6">
+                <h3 class="font-semibold text-lg text-gray-800 mb-3">Metrik Kualitas & Stabilitas</h3>
+                <div class="space-y-3">
+                    <div>
+                        <p class="font-medium text-gray-700">Token Database</p>
+                        <p class="text-sm text-red-600">Checks Failed: 75 (0.07%)</p>
+                        <p class="text-sm text-green-600">HTTP Req Failed: 0.00%</p>
+                    </div>
+                    <hr/>
+                    <div>
+                        <p class="font-medium text-gray-700">JWT</p>
+                        <p class="text-sm text-green-600">Checks Failed: 0 (0.00%)</p>
+                        <p class="text-sm text-green-600">HTTP Req Failed: 0.00%</p>
+                    </div>
+                    <hr/>
+                    <div>
+                        <p class="font-medium text-gray-700">JWT + Redis</p>
+                        <p class="text-sm text-green-600">Checks Failed: 0 (0.00%)</p>
+                        <p class="text-sm text-green-600">HTTP Req Failed: 0.00%</p>
+                    </div>
+                </div>
+            </div>
+            <!-- Throughput Analysis -->
+            <div class="card p-6 col-span-1 md:col-span-2">
+                <h3 class="font-semibold text-lg text-gray-800 mb-3">Analisis Throughput (Total Permintaan & Data)</h3>
+                <canvas id="throughputChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Metrics Comparison Table -->
+    <div class="card p-6 mb-8 overflow-x-auto">
+        <h2 class="text-2xl font-semibold text-gray-700 mb-4">Matriks Perbandingan Detail</h2>
+        <table class="w-full text-left text-sm text-gray-600">
+            <thead class="text-xs text-gray-700 uppercase table-header">
+            <tr>
+                <th scope="col" class="px-6 py-3 rounded-l-lg">Metrik</th>
+                <th scope="col" class="px-6 py-3 text-center">Token Database</th>
+                <th scope="col" class="px-6 py-3 text-center">JWT</th>
+                <th scope="col" class="px-6 py-3 text-center rounded-r-lg">JWT + Redis</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr class="border-b">
+                <td class="px-6 py-4 font-medium text-gray-900">HTTP Requests (Total)</td>
+                <td class="px-6 py-4 text-center">32,202</td>
+                <td class="px-6 py-4 text-center font-bold text-green-600">1,791,749</td>
+                <td class="px-6 py-4 text-center">665,599</td>
+            </tr>
+            <tr class="border-b">
+                <td class="px-6 py-4 font-medium text-gray-900">Request Rate (req/s)</td>
+                <td class="px-6 py-4 text-center">~460/s</td>
+                <td class="px-6 py-4 text-center font-bold text-green-600">~25,600/s</td>
+                <td class="px-6 py-4 text-center">~9,508/s</td>
+            </tr>
+            <tr class="border-b">
+                <td class="px-6 py-4 font-medium text-gray-900">Avg. Response Time</td>
+                <td class="px-6 py-4 text-center text-red-600">56.7ms</td>
+                <td class="px-6 py-4 text-center font-bold text-green-600">0.93ms</td>
+                <td class="px-6 py-4 text-center">2.6ms</td>
+            </tr>
+            <tr class="border-b">
+                <td class="px-6 py-4 font-medium text-gray-900">p(95) Response Time</td>
+                <td class="px-6 py-4 text-center text-red-600">66.63ms</td>
+                <td class="px-6 py-4 text-center font-bold text-green-600">3.53ms</td>
+                <td class="px-6 py-4 text-center">6.45ms</td>
+            </tr>
+            <tr class="border-b">
+                <td class="px-6 py-4 font-medium text-gray-900">Max Response Time</td>
+                <td class="px-6 py-4 text-center text-red-600">214.03ms</td>
+                <td class="px-6 py-4 text-center">50.22ms</td>
+                <td class="px-6 py-4 text-center">51.61ms</td>
+            </tr>
+            <tr class="border-b">
+                <td class="px-6 py-4 font-medium text-gray-900">Error Rate</td>
+                <td class="px-6 py-4 text-center text-red-600">0.23%</td>
+                <td class="px-6 py-4 text-center font-bold text-green-600">0.00%</td>
+                <td class="px-6 py-4 text-center">0.00%</td>
+            </tr>
+            <tr class="border-b">
+                <td class="px-6 py-4 font-medium text-gray-900">Data Received</td>
+                <td class="px-6 py-4 text-center">5.1 MB</td>
+                <td class="px-6 py-4 text-center font-bold text-green-600">281 MB</td>
+                <td class="px-6 py-4 text-center">105 MB</td>
+            </tr>
+            <tr>
+                <td class="px-6 py-4 font-medium text-gray-900">Data Sent</td>
+                <td class="px-6 py-4 text-center">5.3 MB</td>
+                <td class="px-6 py-4 text-center font-bold text-green-600">496 MB</td>
+                <td class="px-6 py-4 text-center">184 MB</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Charts -->
+    <h2 class="text-2xl font-semibold text-gray-700 mb-4 text-center">Visualisasi Metrik Performa Detail</h2>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div class="card p-6">
+            <h3 class="text-xl font-semibold text-gray-700 mb-4">Perbandingan Request Rate (req/s)</h3>
+            <canvas id="reqRateChart"></canvas>
+        </div>
+        <div class="card p-6">
+            <h3 class="text-xl font-semibold text-gray-700 mb-4">Perbandingan Detail Response Time (ms)</h3>
+            <canvas id="detailedResponseTimeChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+    const chartLabels = ['Token Database', 'JWT', 'JWT + Redis'];
+    const colors = {
+        red: { bg: 'rgba(239, 68, 68, 0.6)', border: 'rgba(239, 68, 68, 1)' },
+        green: { bg: 'rgba(16, 185, 129, 0.6)', border: 'rgba(16, 185, 129, 1)' },
+        blue: { bg: 'rgba(59, 130, 246, 0.6)', border: 'rgba(59, 130, 246, 1)' },
+        yellow: { bg: 'rgba(245, 158, 11, 0.6)', border: 'rgba(245, 158, 11, 1)' },
+        purple: { bg: 'rgba(139, 92, 246, 0.6)', border: 'rgba(139, 92, 246, 1)' }
+    };
+
+    // Chart 1: Request Rate
+    const ctxReqRate = document.getElementById('reqRateChart').getContext('2d');
+    new Chart(ctxReqRate, {
+        type: 'bar',
+        data: {
+            labels: chartLabels,
+            datasets: [{
+                label: 'Requests per Second',
+                data: [460, 25600, 9508],
+                backgroundColor: [colors.red.bg, colors.green.bg, colors.blue.bg],
+                borderColor: [colors.red.border, colors.green.border, colors.blue.border],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    title: { display: true, text: 'Requests/Second' },
+                    ticks: {
+                        callback: value => value.toLocaleString('id-ID')
+                    }
+                }
+            },
+            plugins: { legend: { display: false } }
+        }
+    });
+
+    // Chart 2: Detailed Response Time
+    const ctxDetailedResponse = document.getElementById('detailedResponseTimeChart').getContext('2d');
+    new Chart(ctxDetailedResponse, {
+        type: 'bar',
+        data: {
+            labels: chartLabels,
+            datasets: [
+                {
+                    label: 'Avg Time (ms)',
+                    data: [56.7, 0.93, 2.6],
+                    backgroundColor: colors.blue.bg,
+                    borderColor: colors.blue.border,
+                    borderWidth: 1
+                },
+                {
+                    label: 'p(95) Time (ms)',
+                    data: [66.63, 3.53, 6.45],
+                    backgroundColor: colors.yellow.bg,
+                    borderColor: colors.yellow.border,
+                    borderWidth: 1
+                },
+                {
+                    label: 'Max Time (ms)',
+                    data: [214.03, 50.22, 51.61],
+                    backgroundColor: colors.red.bg,
+                    borderColor: colors.red.border,
+                    borderWidth: 1
+                }
+            ]
+        },
+        options: {
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: { display: true, text: 'Milidetik (ms)' },
+                    type: 'logarithmic' // Use log scale for better visibility of small values
+                }
+            },
+            plugins: { legend: { position: 'top' } }
+        }
+    });
+
+    // Chart 3: Throughput
+    const ctxThroughput = document.getElementById('throughputChart').getContext('2d');
+    new Chart(ctxThroughput, {
+        type: 'bar',
+        data: {
+            labels: chartLabels,
+            datasets: [
+                {
+                    label: 'Total Requests',
+                    data: [32202, 1791749, 665599],
+                    backgroundColor: colors.purple.bg,
+                    borderColor: colors.purple.border,
+                    yAxisID: 'yRequests',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Data Transferred (MB)',
+                    data: [10.4, 777, 289], // Sent + Received
+                    backgroundColor: colors.green.bg,
+                    borderColor: colors.green.border,
+                    yAxisID: 'yData',
+                    borderWidth: 1
+                }
+            ]
+        },
+        options: {
+            scales: {
+                yRequests: {
+                    type: 'linear',
+                    position: 'left',
+                    beginAtZero: true,
+                    title: { display: true, text: 'Total Permintaan' },
+                    ticks: {
+                        callback: value => (value/1000).toLocaleString('id-ID') + 'k'
+                    }
+                },
+                yData: {
+                    type: 'linear',
+                    position: 'right',
+                    beginAtZero: true,
+                    title: { display: true, text: 'Total Data (MB)' },
+                    grid: {
+                        drawOnChartArea: false // only draw grid for left axis
+                    }
+                }
+            },
+            plugins: { legend: { position: 'top' } }
+        }
+    });
+</script>
+</body>
+</html>
